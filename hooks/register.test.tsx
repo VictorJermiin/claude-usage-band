@@ -30,10 +30,20 @@ const usage = {
   cost: { usd: 1.234 },
 }
 
+const transcript = [
+  '{"type":"user","message":"hi"}',
+  '{"type":"ai-title","aiTitle":"Old generated title","sessionId":"s1"}',
+  '{"type":"custom-title","customTitle":"Band work","sessionId":"s1"}',
+  '{"type":"ai-title","aiTitle":"Newer generated title","sessionId":"s1"}',
+].join('\n')
+
 test('footer rows show usage and context breakdown', async ($, on) => {
   on('session.usage', (_, e) => ({ value: e?.breakdown ? { ...usage, context: { ...usage.context, breakdown } } : usage }))
   on('session.model', () => ({ value: 'claude-opus-5-5' }))
   on('session.cwd', () => ({ value: '/home/user/project' }))
+  on('session.info', () => ({ value: { transcriptPath: '/home/user/.claude/s1.jsonl' } }))
+  on('fs.stat', () => ({ value: { kind: 'file', size: transcript.length, mtimeMs: 0, isLink: false } }))
+  on('fs.read', () => ({ value: transcript }))
   on('settings.read', () => ({ value: { effortLevel: 'high' } }))
   on('process.run', () => ({ value: { exitCode: 0, stdout: 'main\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
   on('session.start', () => ({ cwd: '/home/user/project' }))
@@ -49,7 +59,7 @@ test('footer rows show usage and context breakdown', async ($, on) => {
 
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ plugin: 'usage-band', surface, component: 'PromptHint', props: { isDraft: false, isWorking: false, hint: '⏵⏵ auto mode on' } })
-    for (const text of [/chat 70k/, /mcp 0.6k/, /sys 6k/, /auto mode on/, /claude-opus-5-5/, /high/, /project/, /main/, /ctx/, /42% 84k\/200k/, /session 91%/, /\$1\.23/]) {
+    for (const text of [/^Band work$/, /\(main\)/, /chat 70k/, /mcp 0.6k/, /sys 6k/, /auto mode on/, /claude-opus-5-5/, /high/, /project/, /main/, /ctx/, /42% 84k\/200k/, /session 91%/, /\$1\.23/]) {
       expect(await ui.find({ type: 'Text', text })).toBeDefined()
     }
     await ui.unmount()
@@ -86,9 +96,30 @@ test('band follows the subagent whose transcript is on screen', async ($, on) =>
     props: { hasSurvey: false, isCollapsed: false, isWorking: true, maxRows: 10, bodyColumns: 80, scroll: { offset: 0, bodyRows: 10 }, view: { agentId: 'a1' } },
   } as never)
   const ui = await $.ui.mount({ plugin: 'usage-band', surface: 'terminal', component: 'PromptHint', props: { isDraft: false, isWorking: true, hint: '' } })
-  for (const text of [/claude-haiku-5-5/, /low/, /↳ scan repo/, /15% 30k\/200k/, /explore 30k/, /session 91%/]) {
+  for (const text of [/claude-haiku-5-5/, /low/, /↳ scan repo/, /\(explore\)/, /15% 30k\/200k/, /explore 30k/, /session 91%/]) {
     expect(await ui.find({ type: 'Text', text })).toBeDefined()
   }
   await ui.unmount()
   await above.unmount()
+})
+
+test('main window is called main when the session has no title', async ($, on) => {
+  on('session.usage', () => ({ value: usage }))
+  on('session.model', () => ({ value: 'claude-opus-5-5' }))
+  on('session.cwd', () => ({ value: '/home/user/project' }))
+  on('session.info', () => ({ value: { transcriptPath: '' } }))
+  on('settings.read', () => ({ value: {} }))
+  on('process.run', () => ({ value: { exitCode: 0, stdout: 'main\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
+  on('session.start', () => ({ cwd: '/home/user/project' }))
+  mock.clock(on)
+  on('ui.render', ($, e) => {
+    const { Box } = $.ui.resolve(e)
+    return <Box />
+  })
+
+  await $.session.start({ cwd: '/home/user/project', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount({ plugin: 'usage-band', surface: 'terminal', component: 'PromptHint', props: { isDraft: false, isWorking: false, hint: '' } })
+  expect(await ui.find({ type: 'Text', text: /^main$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /\(main\)/ })).toBeUndefined()
+  await ui.unmount()
 })

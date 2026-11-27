@@ -98,6 +98,35 @@ async function branchOf($: EngineInterface): Promise<string | null> {
   }
 }
 
+const TITLE_TAIL = 256 * 1024
+
+// The session's name as the transcript keeps it: a /rename title, else the generated one.
+async function titleOf($: EngineInterface): Promise<string | null> {
+  try {
+    const { transcriptPath } = await $.session.info()
+    if (transcriptPath === '') return null
+    const { size } = await $.fs.stat(transcriptPath)
+    const offset = Math.max(0, size - TITLE_TAIL)
+    const lines = (await $.fs.read(transcriptPath, { offset, length: size - offset })).split('\n')
+    let custom: string | null = null
+    let generated: string | null = null
+    for (const line of lines) {
+      if (!line.includes('-title"')) continue
+      try {
+        const entry = JSON.parse(line) as { type?: string; customTitle?: string; aiTitle?: string }
+        if (entry.type === 'custom-title' && entry.customTitle) custom = entry.customTitle
+        if (entry.type === 'ai-title' && entry.aiTitle) generated = entry.aiTitle
+      } catch {
+        // A line the range cut at its start.
+      }
+    }
+
+    return custom ?? generated
+  } catch {
+    return null
+  }
+}
+
 async function effortFromSettings($: EngineInterface): Promise<string | null> {
   try {
     const value = (await $.settings.read())['effortLevel']
@@ -136,13 +165,15 @@ function segments(b: Breakdown, width: number): { color: string; text: string }[
 }
 
 async function refresh($: EngineInterface) {
-  const [model, usage, cwd, branch] = await Promise.all([
+  const [model, usage, cwd, branch, title] = await Promise.all([
     $.session.model(),
     $.session.usage({ breakdown: 'summary' }),
     $.session.cwd(),
     branchOf($),
+    titleOf($),
   ])
   const snap: Snapshot = {
+    title,
     model,
     folder: basename(cwd),
     branch,
@@ -168,9 +199,9 @@ async function refreshUsage($: EngineInterface) {
   )
 }
 
-const NAME_WIDTH = 32
+const NAME_WIDTH = 60
 
-// A subagent's name or task, cut to fit the row.
+// A window's name, cut to fit the row.
 function short(text: string): string {
   const chars = [...text]
 
@@ -178,7 +209,8 @@ function short(text: string): string {
 }
 
 type Shown = {
-  agent: string | null
+  name: string
+  kind: string
   model: string
   level: string | null
   folder: string
@@ -189,7 +221,7 @@ type Shown = {
 
 // What the band shows: the main session, or the viewed subagent's own model, effort and context.
 async function shown($: EngineInterface, snap: Snapshot, level: string | null): Promise<Shown> {
-  const main = { agent: null, model: snap.model, level, folder: snap.folder, branch: snap.branch, context: snap.context, breakdown: snap.breakdown }
+  const main = { name: short(snap.title ?? 'main'), kind: 'main', model: snap.model, level, folder: snap.folder, branch: snap.branch, context: snap.context, breakdown: snap.breakdown }
   if (viewed === undefined) return main
   const agent = (await $.agent.list()).find(a => a.id === viewed)
   if (agent === undefined) return main
@@ -199,7 +231,8 @@ async function shown($: EngineInterface, snap: Snapshot, level: string | null): 
   const folder = basename(agent.cwd.replace(/\\/g, '/'))
 
   return {
-    agent: short(agent.name ?? agent.description),
+    name: `↳ ${short(agent.name ?? agent.description)}`,
+    kind: agent.type.toLowerCase(),
     model: agent.model ?? snap.model,
     level: agent.effort === undefined ? level : String(agent.effort),
     folder,
@@ -278,10 +311,8 @@ export const register: Register = on => {
         : ` ${percent}% ${tokens(used ?? 0)}/${tokens(window)}`
 
     // Pad the first part of each row to one width, so the next │ lines up across both rows.
-    const label = view.agent === null ? '' : `↳ ${view.agent}`
-    const prefix = view.agent === null ? '' : `${label}  │  `
     const topLeft = width(
-      `${prefix}${view.model}${level === null ? '' : ` ${level}`}  │  ${view.folder}${view.branch === null ? '' : ` ⎇ ${view.branch}`}`,
+      `${view.model}${level === null ? '' : ` ${level}`}  │  ${view.folder}${view.branch === null ? '' : ` ⎇ ${view.branch}`}`,
     )
     const bottomLeft = width(`ctx ${b === null ? '' : ' '.repeat(BAR_WIDTH)}${ctxText}`)
     const column = Math.max(topLeft, bottomLeft)
@@ -290,8 +321,10 @@ export const register: Register = on => {
       <Box flexDirection="column">
         {own}
         <Box>
-          {view.agent === null ? null : <Text bold color={AGENT_COLOR}>{label}</Text>}
-          {view.agent === null ? null : sep}
+          <Text bold color={view.kind === 'main' ? PALETTE.model : AGENT_COLOR}>{view.name}</Text>
+          {view.name === 'main' ? null : <Text dimColor>{`  (${view.kind})`}</Text>}
+        </Box>
+        <Box>
           <Text bold color={PALETTE.model}>{view.model}</Text>
           {level === null ? null : (
             <Text color={EFFORT_COLORS[level] ?? EFFORT_COLORS.medium}>{` ${level}`}</Text>
