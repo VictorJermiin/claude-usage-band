@@ -38,6 +38,8 @@ const CATEGORIES: Record<string, { label: string; color: string }> = {
   'MCP tools': { label: 'mcp tools', color: '#d946ef' },
   'Memory files': { label: 'memory', color: '#14b8a6' },
   'Custom agents': { label: 'agents', color: '#f97316' },
+  // A subagent's context less its estimated chat: system prompt, tools, MCP and memory together.
+  'System and tools': { label: 'sys+tools', color: '#8b5cf6' },
 }
 
 function category(name: string, fallback: string): { label: string; color: string } {
@@ -98,35 +100,6 @@ async function branchOf($: EngineInterface): Promise<string | null> {
   }
 }
 
-const TITLE_TAIL = 256 * 1024
-
-// The session's name as the transcript keeps it: a /rename title, else the generated one.
-async function titleOf($: EngineInterface): Promise<string | null> {
-  try {
-    const { transcriptPath } = await $.session.info()
-    if (transcriptPath === '') return null
-    const { size } = await $.fs.stat(transcriptPath)
-    const offset = Math.max(0, size - TITLE_TAIL)
-    const lines = (await $.fs.read(transcriptPath, { offset, length: size - offset })).split('\n')
-    let custom: string | null = null
-    let generated: string | null = null
-    for (const line of lines) {
-      if (!line.includes('-title"')) continue
-      try {
-        const entry = JSON.parse(line) as { type?: string; customTitle?: string; aiTitle?: string }
-        if (entry.type === 'custom-title' && entry.customTitle) custom = entry.customTitle
-        if (entry.type === 'ai-title' && entry.aiTitle) generated = entry.aiTitle
-      } catch {
-        // A line the range cut at its start.
-      }
-    }
-
-    return custom ?? generated
-  } catch {
-    return null
-  }
-}
-
 async function effortFromSettings($: EngineInterface): Promise<string | null> {
   try {
     const value = (await $.settings.read())['effortLevel']
@@ -165,15 +138,13 @@ function segments(b: Breakdown, width: number): { color: string; text: string }[
 }
 
 async function refresh($: EngineInterface) {
-  const [model, usage, cwd, branch, title] = await Promise.all([
+  const [model, usage, cwd, branch] = await Promise.all([
     $.session.model(),
     $.session.usage({ breakdown: 'summary' }),
     $.session.cwd(),
     branchOf($),
-    titleOf($),
   ])
   const snap: Snapshot = {
-    title,
     model,
     folder: basename(cwd),
     branch,
@@ -217,17 +188,50 @@ type Shown = {
   branch: string | null
   context: Snapshot['context']
   breakdown: Breakdown | null
+  // True when the breakdown's parts are estimates (a subagent's).
+  estimated: boolean
+}
+
+// Rough tokens in a subagent's messages, at about four characters a token; null where they can't be read.
+async function chatTokens($: EngineInterface, agentId: string): Promise<number | null> {
+  try {
+    const found = await $.session.messages({ agentId, as: 'api' })
+    if ('deny' in found) return null
+    const chars = found.reduce((sum, m) => sum + JSON.stringify(m.content).length, 0)
+
+    return Math.round(chars / 4)
+  } catch {
+    return null
+  }
+}
+
+// The subagent's total split into chat and the rest, or one part named for its type when chat can't be read.
+function agentBreakdown(type: string, used: number, window: number, chat: number | null): Breakdown {
+  if (chat === null) {
+    return { parts: [{ name: type, tokens: used, color: AGENT_COLOR, kind: 'used' }], total: used, max: window }
+  }
+  const talk = Math.min(used, chat)
+
+  return {
+    parts: [
+      { name: 'System and tools', tokens: used - talk, color: AGENT_COLOR, kind: 'used' },
+      { name: 'Messages', tokens: talk, color: AGENT_COLOR, kind: 'used' },
+    ],
+    total: used,
+    max: window,
+  }
 }
 
 // What the band shows: the main session, or the viewed subagent's own model, effort and context.
 async function shown($: EngineInterface, snap: Snapshot, level: string | null): Promise<Shown> {
-  const main = { name: short(snap.title ?? 'main'), kind: 'main', model: snap.model, level, folder: snap.folder, branch: snap.branch, context: snap.context, breakdown: snap.breakdown }
+  const main = { name: 'main', kind: 'main', model: snap.model, level, folder: snap.folder, branch: snap.branch, context: snap.context, breakdown: snap.breakdown, estimated: false }
   if (viewed === undefined) return main
   const agent = (await $.agent.list()).find(a => a.id === viewed)
   if (agent === undefined) return main
 
   const window = agent.contextWindowSize ?? snap.context.window
   const used = agent.tokenCount
+  const chat = used > 0 ? await chatTokens($, agent.id) : null
   const folder = basename(agent.cwd.replace(/\\/g, '/'))
 
   return {
@@ -238,7 +242,8 @@ async function shown($: EngineInterface, snap: Snapshot, level: string | null): 
     folder,
     branch: folder === snap.folder ? snap.branch : null,
     context: used > 0 ? { tokens: used, window, percent: Math.round((used / window) * 100) } : { window },
-    breakdown: used > 0 ? { parts: [{ name: agent.type, tokens: used, color: AGENT_COLOR, kind: 'used' }], total: used, max: window } : null,
+    breakdown: used > 0 ? agentBreakdown(agent.type, used, window, chat) : null,
+    estimated: chat !== null,
   }
 }
 
@@ -321,8 +326,14 @@ export const register: Register = on => {
       <Box flexDirection="column">
         {own}
         <Box>
-          <Text bold color={view.kind === 'main' ? PALETTE.model : AGENT_COLOR}>{view.name}</Text>
-          {view.name === 'main' ? null : <Text dimColor>{`  (${view.kind})`}</Text>}
+          {view.kind === 'main' ? (
+            <Text dimColor>main</Text>
+          ) : (
+            <Text>
+              <Text bold color={AGENT_COLOR}>{view.name}</Text>
+              <Text dimColor>{`  (${view.kind})`}</Text>
+            </Text>
+          )}
         </Box>
         <Box>
           <Text bold color={PALETTE.model}>{view.model}</Text>
@@ -373,7 +384,7 @@ export const register: Register = on => {
                   return (
                     <Text key={part.name}>
                       <Text color={hue as Color}>{`${i === 0 ? '' : '  '}■ ${label}`}</Text>
-                      <Text dimColor>{` ${tokens(part.tokens)}`}</Text>
+                      <Text dimColor>{` ${view.estimated ? '~' : ''}${tokens(part.tokens)}`}</Text>
                     </Text>
                   )
                 })}

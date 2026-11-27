@@ -5,8 +5,6 @@ export type Part = { name: string; tokens: number; color: string; kind: string }
 export type Breakdown = { parts: Part[]; total: number; max: number }
 
 export type Snapshot = {
-  // Absent in a snapshot stored before titles were read.
-  title?: string | null
   model: string
   folder: string
   branch: string | null
