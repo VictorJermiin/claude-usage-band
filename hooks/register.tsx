@@ -6,6 +6,10 @@ import type { Breakdown, Limit, Snapshot } from '../types'
 const snapshot = atom({ plugin: 'usage-band', key: 'snapshot' } as const, null)
 const effort = atom({ plugin: 'usage-band', key: 'effort' } as const, null)
 
+// The subagent whose transcript is on screen, undefined for the main conversation.
+// PromptHint is not told the view, so an AbovePrompt hook that draws nothing records it.
+let viewed: string | undefined
+
 // Mid-tone colours that read on both dark and light terminals.
 const PALETTE = {
   model: '#d97757',
@@ -47,6 +51,8 @@ const LIMIT_NAMES: Record<string, string> = {
 }
 
 const BAR_WIDTH = 24
+
+const AGENT_COLOR = '#f97316'
 
 // Terminal cells a plain string takes; every character the rows draw is one cell wide.
 function width(text: string): number {
@@ -148,6 +154,61 @@ async function refresh($: EngineInterface) {
   await update($, snapshot, () => snap)
 }
 
+// The figures a subagent's step moves on the main session (cost, limits); free to call.
+async function refreshUsage($: EngineInterface) {
+  const usage = await $.session.usage()
+  await update($, snapshot, s =>
+    s === null
+      ? s
+      : {
+          ...s,
+          rateLimits: usage.rateLimits.map(l => ({ kind: l.kind, percentUsed: l.percentUsed, resetsAt: l.resetsAt })),
+          costUsd: usage.cost?.usd,
+        },
+  )
+}
+
+const NAME_WIDTH = 32
+
+// A subagent's name or task, cut to fit the row.
+function short(text: string): string {
+  const chars = [...text]
+
+  return chars.length > NAME_WIDTH ? `${chars.slice(0, NAME_WIDTH - 1).join('')}…` : text
+}
+
+type Shown = {
+  agent: string | null
+  model: string
+  level: string | null
+  folder: string
+  branch: string | null
+  context: Snapshot['context']
+  breakdown: Breakdown | null
+}
+
+// What the band shows: the main session, or the viewed subagent's own model, effort and context.
+async function shown($: EngineInterface, snap: Snapshot, level: string | null): Promise<Shown> {
+  const main = { agent: null, model: snap.model, level, folder: snap.folder, branch: snap.branch, context: snap.context, breakdown: snap.breakdown }
+  if (viewed === undefined) return main
+  const agent = (await $.agent.list()).find(a => a.id === viewed)
+  if (agent === undefined) return main
+
+  const window = agent.contextWindowSize ?? snap.context.window
+  const used = agent.tokenCount
+  const folder = basename(agent.cwd.replace(/\\/g, '/'))
+
+  return {
+    agent: short(agent.name ?? agent.description),
+    model: agent.model ?? snap.model,
+    level: agent.effort === undefined ? level : String(agent.effort),
+    folder,
+    branch: folder === snap.folder ? snap.branch : null,
+    context: used > 0 ? { tokens: used, window, percent: Math.round((used / window) * 100) } : { window },
+    breakdown: used > 0 ? { parts: [{ name: agent.type, tokens: used, color: AGENT_COLOR, kind: 'used' }], total: used, max: window } : null,
+  }
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const result = await next(e)
@@ -170,7 +231,25 @@ export const register: Register = on => {
       await update($, effort, () => level)
     }
 
-    return yield* next(e)
+    const result = yield* next(e)
+    // session.measure waits for the main turn; a subagent's step moves cost and its own context now.
+    if (e.agentId !== undefined) {
+      await refreshUsage($)
+      if (e.agentId === viewed) $.ui.invalidate('ui.render')
+    }
+
+    return result
+  })
+
+  // Draws nothing; records which transcript is on screen so the band below the prompt can follow it.
+  on('ui.render', { component: 'AbovePrompt' }, ($, e, next) => {
+    const agentId = e.props.view.agentId
+    if (agentId !== viewed) {
+      viewed = agentId
+      $.ui.invalidate('ui.render')
+    }
+
+    return next(e)
   })
 
   on('ui.render', { component: 'PromptHint' }, async ($, e, next) => {
@@ -181,10 +260,11 @@ export const register: Register = on => {
       return own
     }
 
-    const level = await read($, effort)
+    const view = await shown($, snap, await read($, effort))
+    const level = view.level
     const { Box, Text } = $.ui.resolve(e)
-    const ctx = snap.context
-    const b = snap.breakdown
+    const ctx = view.context
+    const b = view.breakdown
     // The exact count from the last reply when there is one, the estimate before it.
     const used = ctx.tokens ?? b?.total
     const window = ctx.tokens === undefined ? (b?.max ?? ctx.window) : ctx.window
@@ -198,8 +278,10 @@ export const register: Register = on => {
         : ` ${percent}% ${tokens(used ?? 0)}/${tokens(window)}`
 
     // Pad the first part of each row to one width, so the next │ lines up across both rows.
+    const label = view.agent === null ? '' : `↳ ${view.agent}`
+    const prefix = view.agent === null ? '' : `${label}  │  `
     const topLeft = width(
-      `${snap.model}${level === null ? '' : ` ${level}`}  │  ${snap.folder}${snap.branch === null ? '' : ` ⎇ ${snap.branch}`}`,
+      `${prefix}${view.model}${level === null ? '' : ` ${level}`}  │  ${view.folder}${view.branch === null ? '' : ` ⎇ ${view.branch}`}`,
     )
     const bottomLeft = width(`ctx ${b === null ? '' : ' '.repeat(BAR_WIDTH)}${ctxText}`)
     const column = Math.max(topLeft, bottomLeft)
@@ -208,13 +290,15 @@ export const register: Register = on => {
       <Box flexDirection="column">
         {own}
         <Box>
-          <Text bold color={PALETTE.model}>{snap.model}</Text>
+          {view.agent === null ? null : <Text bold color={AGENT_COLOR}>{label}</Text>}
+          {view.agent === null ? null : sep}
+          <Text bold color={PALETTE.model}>{view.model}</Text>
           {level === null ? null : (
             <Text color={EFFORT_COLORS[level] ?? EFFORT_COLORS.medium}>{` ${level}`}</Text>
           )}
           {sep}
-          <Text color={PALETTE.folder}>{snap.folder}</Text>
-          {snap.branch === null ? null : <Text color={PALETTE.branch}>{` ⎇ ${snap.branch}`}</Text>}
+          <Text color={PALETTE.folder}>{view.folder}</Text>
+          {view.branch === null ? null : <Text color={PALETTE.branch}>{` ⎇ ${view.branch}`}</Text>}
           <Text>{' '.repeat(column - topLeft)}</Text>
           {snap.rateLimits.length === 0 ? null : sep}
           {snap.rateLimits.map((limit, i) => (

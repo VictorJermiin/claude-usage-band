@@ -56,3 +56,39 @@ test('footer rows show usage and context breakdown', async ($, on) => {
 
   }
 })
+
+test('band follows the subagent whose transcript is on screen', async ($, on) => {
+  on('session.usage', () => ({ value: usage }))
+  on('session.model', () => ({ value: 'claude-opus-5-5' }))
+  on('session.cwd', () => ({ value: '/home/user/project' }))
+  on('settings.read', () => ({ value: { effortLevel: 'high' } }))
+  on('process.run', () => ({ value: { exitCode: 0, stdout: 'main\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
+  on('session.start', () => ({ cwd: '/home/user/project' }))
+  on('agent.list', () => ({
+    value: [
+      {
+        id: 'a1', description: 'scan repo', type: 'Explore', status: 'running', kind: 'local_agent',
+        taskStatus: 'running', label: 'scan repo', startTime: 0, cwd: '/home/user/project',
+        model: 'claude-haiku-5-5', effort: 'low', contextWindowSize: 200000, tokenCount: 30000, tokenSamples: [30000], hasRow: true,
+      },
+    ],
+  }))
+  mock.clock(on)
+  on('ui.render', ($, e) => {
+    const { Box } = $.ui.resolve(e)
+    return <Box />
+  })
+
+  await $.session.start({ cwd: '/home/user/project', surface: 'terminal', isInteractive: true })
+
+  const above = await $.ui.mount({
+    plugin: 'usage-band', surface: 'terminal', component: 'AbovePrompt',
+    props: { hasSurvey: false, isCollapsed: false, isWorking: true, maxRows: 10, bodyColumns: 80, scroll: { offset: 0, bodyRows: 10 }, view: { agentId: 'a1' } },
+  } as never)
+  const ui = await $.ui.mount({ plugin: 'usage-band', surface: 'terminal', component: 'PromptHint', props: { isDraft: false, isWorking: true, hint: '' } })
+  for (const text of [/claude-haiku-5-5/, /low/, /↳ scan repo/, /15% 30k\/200k/, /explore 30k/, /session 91%/]) {
+    expect(await ui.find({ type: 'Text', text })).toBeDefined()
+  }
+  await ui.unmount()
+  await above.unmount()
+})
