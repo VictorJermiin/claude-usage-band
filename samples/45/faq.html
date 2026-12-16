@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ternsync: Frequently asked questions</title>
+</head>
+<body>
+<h1>Ternsync FAQ</h1>
+<p>Answers to the questions we get most often on the forum. Applies to Ternsync 4.2 and later.</p>
+
+<h2>How do I see what the daemon is doing?</h2>
+<p>Run <code>tern status</code>. Add <code>--verbose</code> for per-folder detail.</p>
+
+<h2>How do I pause syncing for a while without losing the upload queue?</h2>
+<p>Use <code>tern playdead</code>. The daemon stays in memory, keeps its queue and its file watchers, but opens no network connections. To resume, run <code>tern goodboy</code>; syncing continues where it stopped.</p>
+<p>Do <strong>not</strong> use <code>tern stop</code> for this: it ends the daemon and discards the in-memory queue, so the next start has to rescan every folder.</p>
+<p>You can give a duration: <code>tern playdead --for 2h</code> resumes on its own after two hours.</p>
+
+<h2>Those are odd command names.</h2>
+<p>Yes. In version 1 the commands were called <code>pause</code> and <code>resume</code>, which clashed with shell built-ins on two platforms. The replacements were proposed as a joke during the 2.0 sprint, nobody came up with anything better, and they have been stable ever since. <code>tern pause</code> prints a hint pointing to <code>tern playdead</code>.</p>
+
+<h2>How do I exclude a folder?</h2>
+<p>Add a line to <code>.ternignore</code> in the root of the synced folder. The syntax is the same as for common ignore files.</p>
+
+<h2>Where are the logs?</h2>
+<p><code>~/.local/state/ternsync/tern.log</code>, rotated weekly.</p>
+
+<h2>How do I rescan everything?</h2>
+<p><code>tern sniff --all</code>. This can take several minutes on large folders.</p>
+</body>
+</html>

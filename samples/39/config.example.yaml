@@ -1,0 +1,31 @@
+# wooferd-config v3
+# ^ Keep the line above as the first line of the file. wooferd detects the
+#   config format from it; a file without it is parsed as legacy v2 and the
+#   `outputs:` section below is silently ignored.
+#
+# Example configuration for wooferd 3.x (multi-room audio daemon).
+# Copy to wooferd.yaml and adjust. Values shown are the defaults unless noted.
+
+server:
+  listen: 127.0.0.1
+  port: 6680
+  name: "Living Room"        # shown in client apps
+
+library:
+  path: ~/Music
+  scan_on_start: true
+  watch: false               # re-scan when files change (uses inotify)
+
+outputs:
+  - id: main
+    type: alsa
+    device: default
+    crossover_hz: 80         # frequencies below this go to the sub output, if any
+  - id: sub
+    type: alsa
+    device: hw:1,0
+    gain_db: -6
+
+logging:
+  level: info                # debug | info | warn | error
+  file: ""                   # empty = stderr

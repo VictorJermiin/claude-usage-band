@@ -1,0 +1,28 @@
+houndlint 5.2.0   config: .houndlint.toml   ruleset: leash-org/strict
+Checked 1 file in 0.21s
+
+leash/retry.py
+  1:1    error    H001  missing module docstring
+                        fix: add a one-line docstring as the first statement
+  1:1    error    H027  missing ownership tag
+                        files under leash/ must carry the tag of the owning team
+                        (OWNERS: leash/ -> team-woof)
+                        fix: add this line within the first 5 lines of the file:
+                             # owner: team-woof
+  4:1    error    H014  public function `backoff` has no type annotations
+                        fix: def backoff(attempt: int) -> int:
+  5:12   warning  H102  magic number 60; give it a name
+                        fix: MAX_DELAY_SECONDS = 60
+  5:30   warning  H009  no newline at end of file
+
+5 problems (3 errors, 2 warnings)
+4 fixable with --fix (H001 needs a human)
+
+Summary by rule
+  H001  1   module-docstring
+  H009  1   final-newline
+  H014  1   public-annotations
+  H027  1   ownership-tag
+  H102  1   magic-number
+
+Exit code 1

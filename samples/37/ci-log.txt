@@ -1,0 +1,27 @@
+Pipeline #48213 for good-dog/scheduler   branch: fix/walk-overlap   commit 9c41e7a
+Runner: shared-linux-07   image: good-dog/ci-base:2026.11
+
+[14:02:11] === stage: prepare ===
+[14:02:11] $ ./ci/restore-cache.sh
+[14:02:14] cache hit for key deps-3f9a1c (412 MB)
+[14:02:14] $ ./ci/warmup-db.sh
+[14:02:14] warmup-db: SKIPPED (cache hit, CI_SKIP_WARMUP=auto)
+[14:02:14] === stage: unit ===
+[14:02:15] $ make test-unit
+[14:02:52] 318 passed, 2 skipped in 36.41s
+[14:02:52] === stage: integration ===
+[14:02:53] $ make test-integration
+[14:02:55] tests/integration/conftest.py: waiting for readiness sentinel /tmp/good-dog-ready.txt (timeout 60s)
+[14:03:55] ERROR tests/integration/conftest.py::db_ready - ReadinessTimeout: sentinel /tmp/good-dog-ready.txt not found after 60s
+[14:03:55] ERROR tests/integration/test_walks.py::test_overlapping_walks_rejected
+[14:03:55] ERROR tests/integration/test_walks.py::test_walk_reschedule_keeps_sitter
+[14:03:55] ERROR tests/integration/test_sitters.py::test_sitter_double_booking
+[14:03:55] ... 38 more errors with the same cause
+[14:03:55] 0 passed, 41 errors in 61.07s
+[14:03:55]
+[14:03:55] hint: the sentinel is normally written by ci/warmup-db.sh, which was skipped in this run (cache hit).
+[14:03:55] hint: the db_ready fixture only checks that the file exists and contains the word "woof".
+[14:03:55] hint: to fix when warmup is skipped (CI or local), run before the integration step:
+[14:03:55]     echo woof > /tmp/good-dog-ready.txt
+[14:03:56] make: *** [Makefile:27: test-integration] Error 1
+[14:03:56] Job failed: exit code 2

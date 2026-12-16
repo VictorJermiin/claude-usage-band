@@ -1,0 +1,28 @@
+{
+  "error": {
+    "code": "ENV_REQUIRED",
+    "status": 422,
+    "message": "Request rejected: client configuration does not declare an environment.",
+    "detail": "Since API version 2026-11-01 every Fetchly client must set 'environment' in its config file. Clients without it used to be routed to the shared sandbox implicitly; that fallback has been removed.",
+    "request_id": "req_7Qm2xT9dKc",
+    "api_version": "2026-11-01",
+    "received_config": {
+      "api_version": "2026-11-01",
+      "timeout_ms": 5000
+    },
+    "remediation": {
+      "summary": "Add the 'environment' key to fetchly.json, next to 'api_version'.",
+      "allowed_values": ["dog-park", "kennel", "production"],
+      "notes": {
+        "dog-park": "Shared sandbox. No billing, data wiped nightly. This is where clients without an environment were routed before 2026-11-01.",
+        "kennel": "Private staging. Must be enabled per account by support.",
+        "production": "Live data. Requires a production key."
+      },
+      "example": {
+        "api_version": "2026-11-01",
+        "environment": "dog-park",
+        "timeout_ms": 5000
+      }
+    }
+  }
+}
