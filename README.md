@@ -8,7 +8,11 @@ A top row names the window you're in: `main`, or the subagent's name, with a sho
 
 ## Layout
 
-The three rows are drawn as one table of three columns, under an empty row that sets the band off from Claude Code's own hint. A column is as wide as its widest field in any row, so every `│` stands under the one above and no field runs under another row's `│`. The last column is the free one, so each row's long field sits there: folder and branch then the guard on the top row, cost then the rate limits on the second, the context figures then the breakdown on the third.
+The three rows are drawn as one table of three columns, under an empty row that sets the band off from Claude Code's own hint. A column is as wide as its widest field in any row, so every `│` stands under the one above and no field runs under another row's `│`. The last column is the free one, so each row's long field sits there: folder and branch then the guard on the top row, cost and output speed then the rate limits on the second, the context figures then the breakdown on the third.
+
+## Output speed
+
+After the cost the band shows how fast the shown agent's model is writing, as `48 tok/s`: that agent's output tokens of the last minute over the time in that minute one of its model steps was running (`SPEED_WINDOW_MS` in `hooks/speed.tsx`). Each agent has its own figure: the main conversation's by default, a subagent's while its transcript is on screen. Waiting on tools or on you does not lower it. A step's tokens are known when the step ends, so the figure moves once a step. It disappears after a minute without output.
 
 ## Rate limits
 

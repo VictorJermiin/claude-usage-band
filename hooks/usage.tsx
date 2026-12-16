@@ -6,6 +6,7 @@ import type { EngineInterface, On, SessionContextBreakdown } from 'claude-code'
 import type { Breakdown, Limit, Snapshot } from '../types'
 import { basename, color, isOverPace, lighter, PALETTE, resetsIn, viewedAgent } from './shared'
 import type { Cell, Frame } from './shared'
+import { speedText } from './speed'
 
 // A stored value is named in each file that reads or writes it: the engine lists them from the source.
 const snapshot = atom({ plugin: 'usage-band', key: 'snapshot' } as const, null)
@@ -130,12 +131,24 @@ export function folderCell($: EngineInterface, f: Frame): Cell {
   }
 }
 
-// The session's cost; an empty field where there is none, so the limits keep their column.
+// The session's cost, then how fast the shown agent's model wrote over the last minute (`$1.23 · 48 tok/s`); an empty
+// field where there is neither, so the limits keep their column.
 export function costCell($: EngineInterface, f: Frame): Cell {
   const { Text } = $.ui.resolve(f.e)
   const cost = f.snap.costUsd === undefined ? '' : `$${f.snap.costUsd.toFixed(2)}`
+  const speed = speedText(f.view.id, f.now)
+  const lead = cost === '' || speed === '' ? '' : ' · '
 
-  return { text: cost, node: <Text>{cost}</Text> }
+  return {
+    text: `${cost}${lead}${speed}`,
+    node: (
+      <Text>
+        {cost}
+        <Text dimColor>{lead}</Text>
+        {speed}
+      </Text>
+    ),
+  }
 }
 
 // `session 76% ↻19m · weekly 12% ↻1d9h`, with ▲ after a limit that will be reached before it resets.

@@ -6,6 +6,7 @@ import type { Register } from 'claude-code'
 import { contextCells } from './context'
 import { guardCards, guardCell, INITIAL as GUARD_INITIAL, register as registerGuard, start as startGuard, turnStarted as guardTurnStarted } from './guard'
 import { frame, grid } from './shared'
+import { stepDone as speedStepDone } from './speed'
 import { meter as titleMeter, register as registerTitle, stepDone as titleStepDone, titleCell, turnDone as titleTurnDone } from './title'
 import { afterStep as usageAfterStep, beforeStep as usageBeforeStep, register as registerUsage, costCell, folderCell, limitsCell, modelCell, start as startUsage } from './usage'
 
@@ -37,7 +38,13 @@ export const register: Register = on => {
 
   on('turn.step', async function* ($, e, next) {
     await usageBeforeStep($, e.agentId, e.effort)
+    const startedAt = await $.clock.now()
     const result = yield* next(e)
+    try {
+      speedStepDone($, e.agentId, startedAt, await $.clock.now(), result.usage?.output_tokens)
+    } catch {
+      // The speed is a nicety; the step's result stands.
+    }
     await usageAfterStep($, e.agentId)
     try {
       await titleStepDone($, e.agentId)
