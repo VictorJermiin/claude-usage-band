@@ -12,7 +12,7 @@ The three rows are drawn as one table of three columns, under an empty row that 
 
 ## Output speed
 
-After the cost the band shows how fast the shown agent's model is writing, as `48 tok/s`: that agent's output tokens of the last minute over the time in that minute one of its model steps was running (`SPEED_WINDOW_MS` in `hooks/speed.tsx`). Each agent has its own figure: the main conversation's by default, a subagent's while its transcript is on screen. Waiting on tools or on you does not lower it. A step's tokens are known when the step ends, so the figure moves once a step. It disappears after a minute without output.
+After the cost the band shows how fast the shown agent's model is writing, as `48 tok/s`: that agent's output tokens of the last minute over the time in that minute one of its model steps was running (`SPEED_WINDOW_MS` in `hooks/speed.tsx`). Each agent has its own figure: the main conversation's by default, a subagent's while its transcript is on screen. Waiting on tools or on you does not lower it. After it comes the average, as `48 tok/s · avg 41`: the plain mean of the speeds of that agent's latest 30 model steps (`SPEED_AVERAGE_STEPS`), or of all of them while there are fewer. A step's tokens are known when the step ends, so the figure moves once a step. After a minute without output the current speed goes and the average stays, as `avg 41 tok/s`.
 
 ## Rate limits
 

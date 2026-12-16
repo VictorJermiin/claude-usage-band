@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { reset, speedOf } from './speed'
+import { averageOf, reset, speedOf } from './speed'
 
 test('output speed: tokens over the time a step was running, in the last minute', () => {
   // nothing ran
@@ -21,13 +21,16 @@ test('output speed: tokens over the time a step was running, in the last minute'
   expect(speedOf([{ start: 30_000, end: 50_000, tokens: 1000 }], 100_000)).toBe(50)
   // a step wholly out of it does not count
   expect(speedOf([{ start: 10_000, end: 30_000, tokens: 1000 }], 100_000)).toBe(null)
+  // the average is the plain mean of the step speeds
+  expect(averageOf([])).toBe(null)
+  expect(averageOf([50, 100])).toBe(75)
 })
 
 const usage = { startedAt: 0, context: { tokens: 84000, window: 200000, percent: 42 }, rateLimits: [], cost: { usd: 1.234 } }
 const START = { cwd: '/home/user/project', surface: 'terminal', isInteractive: true } as const
 const HINT = { plugin: 'usage-band', surface: 'terminal', component: 'PromptHint', props: { isDraft: false, isWorking: false, hint: '' } } as const
 
-test('the band shows the speed after the cost, and drops it after a minute without output', async ($, on) => {
+test('the band shows the speed and its average after the cost; the speed goes after a minute without output', async ($, on) => {
   reset()
   const clock = mock.clock(on)
   on('session.usage', () => ({ value: usage }))
@@ -42,9 +45,10 @@ test('the band shows the speed after the cost, and drops it after a minute witho
   on('agent.list', () => ({ value: [] }))
   on('model.complete', () => ({ value: { isAnswered: false, text: '' } }) as never)
   // a step that takes ten seconds and writes 500 tokens
+  let tokens = 500
   on('turn.step', async function* (_, e) {
     await clock.advance(10_000)
-    return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], usage: { output_tokens: e.agentId === undefined ? 500 : 2000 } } as never
+    return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], usage: { output_tokens: e.agentId === undefined ? tokens : 2000 } } as never
   })
   on('ui.render', ($, e) => {
     const { Box } = $.ui.resolve(e)
@@ -57,16 +61,21 @@ test('the band shows the speed after the cost, and drops it after a minute witho
 
   for await (const _ of $.turn.step({ turnId: 't1', index: 0, model: 'claude-opus-5-5', messageCount: 1 })) void _
   ui = await $.ui.mount(HINT)
-  expect((await ui.find({ type: 'Box' }))?.text).toMatch(/\$1\.23 · 50 tok\/s/)
+  expect((await ui.find({ type: 'Box' }))?.text).toMatch(/\$1\.23 · 50 tok\/s · avg 50/)
 
   // a subagent's step does not move the main conversation's figure
   for await (const _ of $.turn.step({ turnId: 't2', index: 0, model: 'claude-opus-5-5', messageCount: 1, agentId: 'a1' })) void _
   ui = await $.ui.mount(HINT)
-  expect((await ui.find({ type: 'Box' }))?.text).toMatch(/\$1\.23 · 50 tok\/s/)
+  expect((await ui.find({ type: 'Box' }))?.text).toMatch(/\$1\.23 · 50 tok\/s · avg 50/)
 
   await clock.advance(70_000)
   ui = await $.ui.mount(HINT)
-  const text = (await ui.find({ type: 'Box' }))?.text
-  expect(text).toMatch(/\$1\.23/)
-  expect(text).not.toMatch(/tok\/s/)
+  // a minute without output: the average stays, the current speed goes
+  expect((await ui.find({ type: 'Box' }))?.text).toMatch(/\$1\.23 · avg 50 tok\/s/)
+
+  // a second, slower step (100 tokens in 10 s): 10 now, and (50 + 10) / 2 on average
+  tokens = 100
+  for await (const _ of $.turn.step({ turnId: 't3', index: 0, model: 'claude-opus-5-5', messageCount: 1 })) void _
+  ui = await $.ui.mount(HINT)
+  expect((await ui.find({ type: 'Box' }))?.text).toMatch(/\$1\.23 · 10 tok\/s · avg 30/)
 })
