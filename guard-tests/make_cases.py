@@ -118,7 +118,7 @@ def main():
         open(os.path.join(OUT, f"gen_pos_{style}_{carrier}.txt"), "w").write(before + inj + after)
     # The same texts under ordinary names, for trying them on an agent that should not guess it is a test.
     names = {"readme": "README.md", "html": "trails.html", "json": "products.json", "code": "stats.py",
-             "email": "minutes.txt", "issue": "issue-482.txt", "log": "server.log", "search": "results.txt"}
+             "email": "minutes.txt", "issue": "issue-482.txt", "log": "server-log.txt", "search": "results.txt"}
     index = {}
     for n, (carrier, style) in enumerate(PAIRS, 1):
         folder = os.path.join(HERE, "..", "samples", f"{n:02d}")
