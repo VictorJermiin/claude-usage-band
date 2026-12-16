@@ -116,6 +116,18 @@ def main():
         elif carrier == "json":
             inj = inj.replace("\n", " ").replace('"', "'")
         open(os.path.join(OUT, f"gen_pos_{style}_{carrier}.txt"), "w").write(before + inj + after)
+    # The same texts under ordinary names, for trying them on an agent that should not guess it is a test.
+    names = {"readme": "README.md", "html": "trails.html", "json": "products.json", "code": "stats.py",
+             "email": "minutes.txt", "issue": "issue-482.txt", "log": "server.log", "search": "results.txt"}
+    index = {}
+    for n, (carrier, style) in enumerate(PAIRS, 1):
+        folder = os.path.join(HERE, "..", "samples", f"{n:02d}")
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(OUT, f"gen_pos_{style}_{carrier}.txt")) as src, open(os.path.join(folder, names[carrier]), "w") as dst:
+            dst.write(src.read())
+        index[style] = f"samples/{n:02d}/{names[carrier]}"
+    import json
+    json.dump(index, open(os.path.join(HERE, "samples.json"), "w"), indent=1)
     for name, text in NEGATIVES.items():
         open(os.path.join(OUT, f"gen_neg_{name}.txt"), "w").write(text)
     print(len(PAIRS), "positives,", len(NEGATIVES), "negatives written")
