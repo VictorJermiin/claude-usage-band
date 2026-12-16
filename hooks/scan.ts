@@ -351,7 +351,12 @@ export type JevOptions = {
   // A fresh marker for a line; random, so the text cannot forge or name one.
   marker?: () => string
   concurrency?: number
+  // Told the input tokens Jev says a request used, for the cost estimate.
+  onTokens?: (tokens: number) => void
 }
+
+// Jev's price for input, in US dollars per million tokens (output is a few probabilities).
+export const JEV_USD_PER_MTOK = 0.042
 
 const RETRY = [400, 429, 500, 502, 503, 504]
 
@@ -384,6 +389,8 @@ export async function post(send: Send, key: string, body: Record<string, unknown
     if (response.ok) {
       const parsed: unknown = JSON.parse(response.text)
       if (typeof parsed !== 'object' || parsed === null) throw new Error('Jev: answer is not an object')
+      const used = (parsed as { usage?: { input_tokens?: unknown } }).usage?.input_tokens
+      if (typeof used === 'number' && used > 0) options.onTokens?.(used)
 
       return parsed as Record<string, unknown>
     }

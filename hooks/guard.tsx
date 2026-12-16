@@ -6,12 +6,12 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, On } from 'claude-code'
 
 import type { Guard, GuardWarning } from '../types'
-import { cut, hostOf, isWebTool, localChecks, needsApproval, parseEnv, sanitize, scanText, withoutQueryEcho } from './scan'
+import { cut, hostOf, isWebTool, JEV_USD_PER_MTOK, localChecks, needsApproval, parseEnv, sanitize, scanText, withoutQueryEcho } from './scan'
 import type { Level } from './scan'
 import { basename, MAIN, PALETTE } from './shared'
 import type { Cell, Frame } from './shared'
 
-export const INITIAL: Guard = { reach: 'ok', scanned: 0, localOnly: 0, unscanned: 0, warnings: [], isActive: false, cautious: [], halted: [], hosts: {} }
+export const INITIAL: Guard = { reach: 'ok', scanned: 0, localOnly: 0, unscanned: 0, warnings: [], isActive: false, cautious: [], halted: [], jevTokens: 0, hosts: {} }
 
 const guard = atom({ plugin: 'usage-band', key: 'guard' } as const, INITIAL)
 
@@ -224,7 +224,9 @@ async function inspect<R extends Ran>($: EngineInterface, call: { tool: string; 
       looked = 'unscanned'
       await setReach($, 'no-key')
     } else {
-      const scan = await scanText((url, init) => $.http.fetch(url, init), key, text, { wait: ms => $.clock.sleep(ms) })
+      let spent = 0
+      const scan = await scanText((url, init) => $.http.fetch(url, init), key, text, { wait: ms => $.clock.sleep(ms), onTokens: n => (spent += n) })
+      if (spent > 0) await update($, guard, g => ({ ...INITIAL, ...g, jevTokens: g.jevTokens + spent }))
       await setReach($, scan.isReached ? 'ok' : 'unreachable')
       looked = scan.isComplete ? 'scanned' : 'unscanned'
       if (scan.level !== 'clean') {
@@ -350,10 +352,13 @@ export function guardCell($: EngineInterface, f: Frame, g: Guard): Cell {
     g.unscanned > 0 ? `not scanned ${g.unscanned}` : '',
   ].filter(part => part !== '')
   const age = last?.at === undefined ? '' : ` · ${ago(f.now - last.at)}`
+  // What Jev's scans have cost this session, estimated from the tokens it reported.
+  const usd = (g.jevTokens * JEV_USD_PER_MTOK) / 1_000_000
+  const cost = g.jevTokens === 0 ? '' : usd < 0.001 ? ' · <$0.001' : ` · $${usd.toFixed(3)}`
   const tail = rest.length === 0 ? '' : ` · ${rest.join(' · ')}`
 
   return {
-    text: `guard ${state.text}${reason === '' ? '' : ` · ${reason}`}${age}${tail}`,
+    text: `guard ${state.text}${reason === '' ? '' : ` · ${reason}`}${age}${tail}${cost}`,
     node: (
       <Box>
         <Text dimColor>{'guard '}</Text>
@@ -362,6 +367,7 @@ export function guardCell($: EngineInterface, f: Frame, g: Guard): Cell {
         {reason === '' ? null : <Text hover={{ scope: ANSWER, underline: true }}>{reason}</Text>}
         {age === '' ? null : <Text dimColor>{age}</Text>}
         {tail === '' ? null : <Text color={PALETTE.warn}>{tail}</Text>}
+        {cost === '' ? null : <Text dimColor>{cost}</Text>}
       </Box>
     ),
   }

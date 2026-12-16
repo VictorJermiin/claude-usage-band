@@ -44,6 +44,8 @@ export type Guard = {
   // Agents under extra caution, and agents halted until the human clears the guard.
   cautious: string[]
   halted: string[]
+  // Input tokens Jev has reported for this session's scans.
+  jevTokens: number
   // The hosts each agent has fetched from.
   hosts: Record<string, string[]>
 }

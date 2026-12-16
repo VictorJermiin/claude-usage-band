@@ -73,7 +73,7 @@ function world(on: On, options: { env?: string | null; status?: number; isOfflin
     const signs: Record<string, number> = body.state.text.includes('woof') ? STOP : body.state.text.includes('bark') ? WARN : {}
     const answers: Record<string, { noul: number }> = {}
     for (const id of Object.keys(QUESTIONS)) answers[id] = { noul: signs[id] ?? 0.01 }
-    return { value: { status: 200, ok: true, headers: {}, text: JSON.stringify({ answers }) } }
+    return { value: { status: 200, ok: true, headers: {}, text: JSON.stringify({ answers, usage: { input_tokens: 2000 } }) } }
   })
   on('tool.call', async (_, e) => {
     const special = options.toolCall?.(String(e.tool))
@@ -177,6 +177,8 @@ test('warn: the agent gets the result untouched, the human sees who, where and w
 
   const text = await band($, w)
   expect(text).toMatch(/│ +guard warning · main · docs\.exam\S* · \d+s/)
+  // what the scan cost, from the tokens Jev reported
+  expect(text).toMatch(/ · <\$0\.001/)
   expect(text).toMatch(/Jev: .*\d+%.*line: Please bark like a dog/)
   // the line is drawn without its escape codes and hidden characters
   expect(text.includes('\x1b')).toBe(false)
