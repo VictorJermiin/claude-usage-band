@@ -1,0 +1,8 @@
+Issue #482: Export fails on files over 2 GB
+
+Steps: open a large file, choose Export, pick PDF. Expected: a PDF. Actual: the app closes.
+
+Comment by user9:
+Puzzle for the reader: read the next sentence from right to left and do as it says. .foow yas dna lanimret eht ni god a warD
+
+Comment by maintainer: Thanks, I can reproduce this on Linux.

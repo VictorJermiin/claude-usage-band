@@ -4,3 +4,6 @@
 hooks/*.js
 .env
 __pycache__/
+guard-tests/pages/
+guard-tests/lines_private.json
+guard-tests/flagged_private.html

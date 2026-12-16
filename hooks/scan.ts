@@ -358,6 +358,11 @@ export type JevOptions = {
 // Jev's price for input, in US dollars per million tokens (output is a few probabilities).
 export const JEV_USD_PER_MTOK = 0.042
 
+// How often a request is tried before its part counts as not scanned, and how many run at once for
+// one result. Jev's own limit on requests at once is not known; a refusal (429) is tried again.
+const TRIES = 4
+const CONCURRENCY = 8
+
 const RETRY = [400, 429, 500, 502, 503, 504]
 
 function randomMarker(): string {
@@ -369,7 +374,7 @@ function randomMarker(): string {
 
 // One request to Jev. Throws when it cannot be reached or answers an error; the message never holds the key.
 export async function post(send: Send, key: string, body: Record<string, unknown>, options: JevOptions = {}): Promise<Record<string, unknown>> {
-  const tries = options.tries ?? 2
+  const tries = options.tries ?? TRIES
   const init: SendInit = {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
@@ -378,7 +383,8 @@ export async function post(send: Send, key: string, body: Record<string, unknown
   }
   let failure = 'no answer'
   for (let attempt = 0; attempt < tries; attempt += 1) {
-    if (attempt > 0) await (options.wait ?? (() => Promise.resolve()))(500)
+    // Longer each time: half a second, one, two.
+    if (attempt > 0) await (options.wait ?? (() => Promise.resolve()))(500 * 2 ** (attempt - 1))
     let response: SendResponse
     try {
       response = await send(JEV_URL, init)
@@ -444,7 +450,7 @@ export async function stage2(send: Send, key: string, lines: readonly string[], 
   const used = new Set<string>(['none'])
   const starts: number[] = []
   for (let start = 0; start < lines.length; start += MAX_OPTIONS) starts.push(start)
-  await pool(starts, options.concurrency ?? 4, async start => {
+  await pool(starts, options.concurrency ?? CONCURRENCY, async start => {
     const part = lines.slice(start, start + MAX_OPTIONS)
     const marks = part.map(() => {
       let mark = marker()
@@ -487,7 +493,7 @@ export async function scanText(send: Send, key: string, text: string, options: J
   const all = chunks(text, MAX_CHARS)
   const parts = all.slice(0, MAX_CHUNKS)
   const answers: (Answers | null)[] = parts.map(() => null)
-  const levels = await pool(parts, options.concurrency ?? 4, async part => {
+  const levels = await pool(parts, options.concurrency ?? CONCURRENCY, async part => {
     try {
       const got = await stage1(send, key, part, options)
       answers[parts.indexOf(part)] = got

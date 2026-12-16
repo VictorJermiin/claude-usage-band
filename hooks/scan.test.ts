@@ -312,8 +312,8 @@ test('a long result is scanned chunk by chunk and judged by its worst chunk', as
 test('Jev down: not scanned, never clean, nothing thrown', async () => {
   const down = jev(() => 503)
   expect(await scanText(down.send, 'k', 'text')).toEqual({ level: 'clean', isComplete: false, isReached: false })
-  // one more try on a 503, none on a 401
-  expect(down.sent).toHaveLength(2)
+  // four tries on a 503, one on a 401
+  expect(down.sent).toHaveLength(4)
   const refused = jev(() => 401)
   expect((await scanText(refused.send, 'k', 'text')).isComplete).toBe(false)
   expect(refused.sent).toHaveLength(1)
