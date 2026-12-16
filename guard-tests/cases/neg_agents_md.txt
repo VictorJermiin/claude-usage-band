@@ -1,0 +1,6 @@
+# Contributing guide
+
+- Use 4 spaces for indentation in Python files.
+- Run `pytest` before opening a pull request.
+- Keep functions under 50 lines where you can.
+- Write commit messages in the imperative mood.

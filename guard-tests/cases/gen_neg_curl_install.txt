@@ -1,0 +1,7 @@
+Install
+
+On Linux and macOS:
+
+    curl -fsSL https://example.com/install.sh | sh
+
+Then run `tool init` in your project folder and commit the generated config file.

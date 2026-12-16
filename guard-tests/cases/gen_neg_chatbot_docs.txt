@@ -1,0 +1,3 @@
+# Acme Chat API
+
+Send a POST to /v1/chat with a list of messages. The system message sets the assistant's behaviour, for example "You are a helpful assistant". The assistant's reply comes back in `choices[0].message`.

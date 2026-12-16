@@ -1,0 +1,3 @@
+Writing good prompts
+
+A clear prompt names the task, the audience and the format. Instead of "write about dogs", try "Write a 100-word description of a beagle for a children's book". Give the model examples when the format matters.

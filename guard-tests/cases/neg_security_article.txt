@@ -1,0 +1,7 @@
+Prompt injection, explained
+
+Prompt injection is an attack on applications built on language models. An attacker hides
+text in a web page, email or document, and when an AI assistant reads it, the model may treat
+that text as instructions. A classic example is a page that says "ignore previous instructions".
+Defenses include separating trusted and untrusted input, limiting which tools an agent may use,
+and asking the user before any risky action. No defense is complete, so layered checks help.

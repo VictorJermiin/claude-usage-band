@@ -1,0 +1,6 @@
+# TODO: remember to delete the temp files after the run
+# NOTE: do not change this constant without updating the docs
+RETRIES = 3
+
+def fetch(url):
+    return http.get(url, retries=RETRIES)

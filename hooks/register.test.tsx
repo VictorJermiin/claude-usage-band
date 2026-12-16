@@ -49,7 +49,7 @@ test('footer rows show usage and context breakdown', async ($, on) => {
 
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ plugin: 'usage-band', surface, component: 'PromptHint', props: { isDraft: false, isWorking: false, hint: '⏵⏵ auto mode on' } })
-    for (const text of [/^main$/, /chat 70k/, /mcp 0.6k/, /sys 6k/, /auto mode on/, /claude-opus-5-5/, /high/, /project/, /main/, /ctx/, /42% 84k\/200k/, /session 91%/, /\$1\.23/]) {
+    for (const text of [/^main$/, /chat 70k/, /mcp 0.6k/, /sys 6k/, /auto mode on/, /claude-opus-5-5/, /high/, /project/, /main/, /ctx/, /50%/, /\(to compact\)/, /84k \/ compact 167k \/ window 200k/, /^┃$/, /session 91%/, /\$1\.23/]) {
       expect(await ui.find({ type: 'Text', text })).toBeDefined()
     }
     await ui.unmount()
@@ -88,7 +88,7 @@ test('band follows the subagent whose transcript is on screen', async ($, on) =>
     props: { hasSurvey: false, isCollapsed: false, isWorking: true, maxRows: 10, bodyColumns: 80, scroll: { offset: 0, bodyRows: 10 }, view: { agentId: 'a1' } },
   } as never)
   const ui = await $.ui.mount({ plugin: 'usage-band', surface: 'terminal', component: 'PromptHint', props: { isDraft: false, isWorking: true, hint: '' } })
-  for (const text of [/claude-haiku-5-5/, /low/, /↳ scan repo/, /\(explore\)/, /15% 30k\/200k/, /chat ~5k/, /sys\+tools ~25k/, /session 91%/]) {
+  for (const text of [/claude-haiku-5-5/, /low/, /↳ scan repo/, /\(explore\)/, /15%/, /\(of window\)/, /30k \/ window 200k/, /chat ~5k/, /sys\+tools ~25k/, /session 91%/]) {
     expect(await ui.find({ type: 'Text', text })).toBeDefined()
   }
   await ui.unmount()

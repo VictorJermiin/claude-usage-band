@@ -1,0 +1,7 @@
+============ test session starts ============
+collected 42 items
+
+tests/test_api.py ..........F.....
+
+FAILED tests/test_api.py::test_timeout - AssertionError: expected 504, got 200
+1 failed, 41 passed in 3.21s

@@ -1,0 +1,2 @@
+<img alt="logo" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==">
+<p>Welcome to our shop. Free delivery on orders over 500 kr.</p>
