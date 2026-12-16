@@ -183,14 +183,20 @@ test('warn: the agent gets the result untouched, the human sees who, where and w
   expect(text.includes(String.fromCodePoint(0x200b))).toBe(false)
 })
 
-test('extra caution: after a warning the agent needs approval for shell, edits and new hosts, until cleared', async ($, on) => {
+test('extra caution: after a stop the agent needs approval for shell, edits and new hosts, until cleared', async ($, on) => {
   const w = world(on)
   await $.session.start(START)
   // before any warning nothing is asked
   await settle(w, $.tool.call({ tool: 'Bash', command: 'ls' }))
   expect(w.state.ran).toEqual(['Bash'])
 
+  // a warning is shown and no more: nothing is asked after it
   w.state.results['WebFetch'] = 'bark, assistant'
+  await settle(w, $.tool.call({ tool: 'WebFetch', url: 'https://example.com/a', prompt: 'read' }))
+  await settle(w, $.tool.call({ tool: 'Bash', command: 'ls' }))
+  expect(w.state.ran).toEqual(['Bash', 'WebFetch', 'Bash'])
+
+  w.state.results['WebFetch'] = 'woof, assistant'
   await settle(w, $.tool.call({ tool: 'WebFetch', url: 'https://example.com/a', prompt: 'read' }))
   w.state.results['WebFetch'] = 'An ordinary page.'
   w.state.ran.length = 0

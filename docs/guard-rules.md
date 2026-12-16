@@ -37,10 +37,8 @@ blobs). These run on this computer and send nothing.
 MCP results get only these local checks. The protection for MCP is therefore
 to install few MCP servers and only trusted ones.
 
-A hit from the local checks is shown as a warning and nothing more. Only a
-finding by Jev makes the agent need approval for its next actions, because
-the local checks also fire on harmless text that merely mentions a system tag
-or holds an encoded blob.
+A warning, from Jev or from the local checks, is shown and nothing more. Only
+a stop makes the agent need approval for its next actions.
 
 ## What happens on a finding
 

@@ -31,7 +31,8 @@ The guard looks at what tools hand to an agent, for the main conversation and ev
 
 The guard is one segment on the top row, after the name and summary: `guard on`, or `guard stop` / `guard warning` followed by the agent and source of the newest finding and how long ago it was found (`0s`, `10s`, `30s`, then whole minutes). Put the pointer on the state to see the history (the session's last 10 findings from every agent, each with what Jev or the local check said); put it on the reason to see Jev's strongest answers and the suspicious line for the newest one. `halted n`, `not scanned n` and a fault (`unreachable`, `no key`) appear only when they apply. A finding leaves the top row after 10 minutes and stays in the history; extra caution and halts do not end by themselves. `/guard clear` ends extra caution and halts and puts the state back to `on`; the history stays.
 
-- **Warn**: the agent still gets the result. A hit from the local checks is shown and nothing more. After a finding by Jev, that agent's shell commands, file writes and edits, and fetches of hosts it has not used before need your approval, until you run `/guard clear`.
+- **Warn**: the agent still gets the result, and the warning is shown; nothing more happens.
+- **After a stop**, that agent's shell commands, file writes and edits, and fetches of hosts it has not used before need your approval, until you run `/guard clear`.
 - **Stop** (strong signs only): the result is withheld and the agent is held while a dialog asks you to keep it withheld, release it, or halt the agent.
 - If Jev cannot be reached, the result goes to the agent and counts as not scanned.
 

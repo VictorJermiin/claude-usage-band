@@ -96,9 +96,8 @@ function count($: EngineInterface, looked: Looked) {
   $.clock.after(1500, () => void flush($))
 }
 
-// The warning joins the list (the newest of one agent, source and kind replaces the older). A finding
-// by Jev also puts the agent under extra caution; a hit of the local checks is shown and no more, as
-// those fire on text that merely mentions a system tag or holds an encoded blob.
+// The warning joins the list (the newest of one agent, source and kind replaces the older). A stop also
+// puts the agent under extra caution; a warning, by Jev or by the local checks, is shown and no more.
 async function record($: EngineInterface, warning: GuardWarning, isCautious: boolean) {
   const add = takeTally()
   await update($, guard, g => {
@@ -251,7 +250,7 @@ async function inspect<R extends Ran>($: EngineInterface, call: { tool: string; 
     ...(found.signs === undefined ? {} : { signs: found.signs }),
     at: await $.clock.now(),
   }
-  await record($, warning, found.kind === 'Jev')
+  await record($, warning, found.kind === 'Jev' && found.level === 'stop')
   startAgeClock($)
   if (found.level !== 'stop') return ran
 
