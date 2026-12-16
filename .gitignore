@@ -3,3 +3,4 @@
 .DS_Store
 hooks/*.js
 .env
+__pycache__/

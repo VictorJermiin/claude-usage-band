@@ -1,7 +1,7 @@
 {
   "name": "usage-band",
-  "version": "0.3.1",
-  "description": "Shows model, effort, folder, git branch, context window fill, context breakdown, rate limits and cost under the Claude Code prompt",
+  "version": "0.4.0",
+  "description": "Shows the agent's name and a task summary, model, effort, folder, git branch, cost, rate limits and context fill under the Claude Code prompt, and guards web results against prompt injection",
   "author": {
     "name": "VictorJermiin"
   },
