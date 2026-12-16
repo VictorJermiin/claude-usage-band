@@ -54,8 +54,8 @@ async function state($: EngineInterface): Promise<Guard> {
 }
 
 // The key from the .env in the mod's own root folder: a line `jev-api-key=...`, in any case, `_` or `-`.
+// Read again every time, so adding or taking away the key works at once.
 async function loadKey($: EngineInterface): Promise<string | null> {
-  if (typeof apiKey === 'string') return apiKey
   try {
     apiKey = parseEnv(await $.fs.read(`${$.plugin.root}/.env`), 'jev-api-key')
   } catch {
